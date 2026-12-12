@@ -83,6 +83,13 @@
   .insc .t { font-weight:600; color:#fff; margin-bottom:8px; }
   .insc .ok { color:#7ee2a0; font-weight:600; margin-bottom:8px; }
   .insc .wait { color:var(--gold); font-weight:600; margin-bottom:8px; }
+  .lst { margin-top:10px; padding:10px 12px; border-radius:10px; border:1px dashed var(--border); white-space:normal; cursor:default; }
+  .lst summary { cursor:pointer; font-weight:600; color:#fff; min-height:28px; }
+  .lst ol { list-style:none; margin:8px 0 0; padding:0; }
+  .lst li { padding:5px 0; border-bottom:1px solid #2a2a2a; }
+  .lst .num { display:inline-block; min-width:26px; color:var(--muted); }
+  .lst .t2 { margin-top:12px; font-weight:600; color:var(--gold); }
+  .lst .n { font-size:13px; color:var(--muted); margin-top:8px; }
   .insc .row { display:flex; gap:8px; flex-wrap:wrap; }
   .insc button { flex:1 1 130px; min-height:44px; padding:10px 12px; border-radius:9px; border:1px solid var(--red); background:var(--red); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
   .insc button.sec { background:transparent; color:#e6e6e6; border-color:var(--border); }
@@ -236,7 +243,7 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbNEY3YCT0Sy6mPbq6FnT2WzFEHzQ4UZ9LjShVjIV5phskwN5w6tfxeSB_Viu2B1p1LA/exec';
 
 const DEMO = !SCRIPT_URL;
-const APP_VERSION = '2026-12-12c';
+const APP_VERSION = '2026-12-12d';
 const K_TOKEN = 'fccs_token', K_CACHE = 'fccs_cache', K_NAME = 'fccs_name';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
@@ -396,6 +403,7 @@ function evCard(e) {
       <div class="more">${esc(e.desc)}${fotos ? `<div class="photos">${fotos}</div>` : ''}
         ${safeUrl(e.inscripcion) && e.proximo ? `<a class="link-btn" href="${esc(e.inscripcion)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">✍️ Inscribirme</a>` : ''}
         ${inscBlock(e)}
+        ${listaBlock(e)}
         ${albumBtn(e.album)}</div>
     </div></div>`;
 }
@@ -424,6 +432,17 @@ function inscBlock(e) {
     <div class="row"><button onclick="inscribir(${id}, 'solo', this)">🙋 Voy solo</button>
     <button onclick="inscribir(${id}, 'acompanado', this)">👥 Voy acompañado</button></div>${n}</div>`;
 }
+// Lista de inscritos (solo presidente y directores reciben e.lista)
+function listaBlock(e) {
+  if (!Array.isArray(e.lista)) return '';
+  const ins = e.lista.filter(p => !p.espera), esp = e.lista.filter(p => p.espera);
+  const fila = (p, n) => `<li><span class="num">${n}.</span> ${esc(p.nombre)} <span class="muted">· ${p.modo === 'acompanado' ? 'acompañado' : 'solo'}</span></li>`;
+  const personas = ins.reduce((s, p) => s + (p.modo === 'acompanado' ? 2 : 1), 0);
+  return `<details class="lst" onclick="event.stopPropagation()"><summary>📋 Ver inscritos (${ins.length}${esp.length ? ' + ' + esp.length + ' en espera' : ''})</summary>
+    ${ins.length ? `<ol>${ins.map((p, i) => fila(p, i + 1)).join('')}</ol><div class="n">${ins.length} ${ins.length === 1 ? 'socio' : 'socios'} · ${personas} ${personas === 1 ? 'persona' : 'personas'}</div>` : '<div class="n">Aún no hay inscritos.</div>'}
+    ${esp.length ? `<div class="t2">Lista de espera</div><ol>${esp.map(p => fila(p, p.espera)).join('')}</ol>` : ''}
+  </details>`;
+}
 async function inscribir(id, modo, btn) {
   const ev = (DATA.eventos || []).find(x => x.id === id);
   if (!ev) return;
@@ -439,6 +458,7 @@ async function inscribir(id, modo, btn) {
     toast(r.error || 'No se pudo guardar'); render(); return;
   }
   Object.assign(ev, { mio: r.mio, espera: r.espera || 0, cupos: r.cupos || 0, nInsc: r.nInsc, nPersonas: r.nPersonas, nEspera: r.nEspera || 0 });
+  if (Array.isArray(r.lista)) ev.lista = r.lista;
   store.set(K_CACHE, JSON.stringify(DATA));
   render();
   toast(modo === 'cancelar' ? 'Inscripción cancelada' : r.espera ? '⏳ Quedaste en lista de espera (N° ' + r.espera + ')' : r.mio === 'acompanado' ? '✓ Inscrito: vas acompañado' : '✓ Inscrito: vas solo');
@@ -598,7 +618,7 @@ function demoData() {
     config:{ 'Bienvenida':'Pasión · Aventura · Camaradería', 'Contacto directiva':'contacto@ejemplo.cl' },
     eventos:[
       { fecha:dd(20), hora:'09:00', nombre:'Rally de Primavera', lugar:'Valle de Casablanca', desc:'Ruta por el valle con almuerzo en viña.\nPunto de encuentro: estación de servicio a la salida de Santiago.', inscripcion:'https://forms.google.com/', fotos:[], proximo:true },
-      { fecha:dd(48), hora:'11:00', nombre:'Track Day del Club', lugar:'Autódromo', desc:'Jornada en pista con instructores y asado de camaradería.', inscripcion:'', insc:'app', id:'demo-track', mio:'', cupos:8, nInsc:8, nPersonas:12, nEspera:1, fotos:[], proximo:true },
+      { fecha:dd(48), hora:'11:00', nombre:'Track Day del Club', lugar:'Autódromo', desc:'Jornada en pista con instructores y asado de camaradería.', inscripcion:'', insc:'app', id:'demo-track', mio:'', cupos:8, nInsc:8, nPersonas:12, nEspera:1, lista:['Carla Muñoz','Andrés Pérez','Bernardo Silva','Daniela Rojas','Eduardo Tapia','Felipe Vargas','Gonzalo Herrera','Ignacio Lagos','Socio Nuevo'].map((n,i)=>({ nombre:n, modo:i%3?'solo':'acompanado', espera:i>=8?i-7:0 })), fotos:[], proximo:true },
       { fecha:dd(-35), hora:'10:00', nombre:'Cena Aniversario', lugar:'Santiago', desc:'Celebración de los 22 años del club.', inscripcion:'', fotos:[], proximo:false, album:'Cena Aniversario' } ],
     convenios:[
       { cat:'Automotriz', icono:'🔧', nombre:'Taller de ejemplo', beneficio:'15% de descuento en mantención', desc:'Presentar la app al llegar. Válido para socios activos.', codigo:'FCC15', hasta:`${y}-12-31`, contacto:'https://ejemplo.cl' },
