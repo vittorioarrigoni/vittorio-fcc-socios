@@ -79,6 +79,15 @@
   .photos { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px; }
   .photos img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:#222; }
   .link-btn { display:inline-block; margin-top:10px; padding:9px 14px; border-radius:8px; background:var(--red); color:#fff; text-decoration:none; font-weight:600; font-size:14px; }
+  .insc { margin-top:12px; padding:12px; border-radius:10px; background:var(--card2); border:1px solid var(--border); white-space:normal; cursor:default; }
+  .insc .t { font-weight:600; color:#fff; margin-bottom:8px; }
+  .insc .ok { color:#7ee2a0; font-weight:600; margin-bottom:8px; }
+  .insc .wait { color:var(--gold); font-weight:600; margin-bottom:8px; }
+  .insc .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .insc button { flex:1 1 130px; min-height:44px; padding:10px 12px; border-radius:9px; border:1px solid var(--red); background:var(--red); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+  .insc button.sec { background:transparent; color:#e6e6e6; border-color:var(--border); }
+  .insc button:disabled { opacity:.6; cursor:default; }
+  .insc .n { font-size:13px; color:var(--muted); margin-top:8px; }
   .seg { display:flex; gap:6px; margin-bottom:14px; }
   .seg button { flex:1; padding:10px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--muted);
     font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:700; letter-spacing:1px; cursor:pointer; }
@@ -227,7 +236,7 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbNEY3YCT0Sy6mPbq6FnT2WzFEHzQ4UZ9LjShVjIV5phskwN5w6tfxeSB_Viu2B1p1LA/exec';
 
 const DEMO = !SCRIPT_URL;
-const APP_VERSION = '2026-11-16a';
+const APP_VERSION = '2026-12-12c';
 const K_TOKEN = 'fccs_token', K_CACHE = 'fccs_cache', K_NAME = 'fccs_name';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
@@ -379,15 +388,60 @@ function render() {
 function evCard(e) {
   const [y, m, d] = (e.fecha || '').split('-');
   const fotos = (e.fotos || []).map(f => `<img loading="lazy" src="${esc(img(f))}" alt="">`).join('');
-  return `<div class="card ev" onclick="this.classList.toggle('open')">
+  return `<div class="card ev${OPEN.has(e.id) ? ' open' : ''}" onclick="togEv(this, ${esc(JSON.stringify(e.id || ''))})">
     <div class="ev-date"><div class="d">${d ? Number(d) : '?'}</div><div class="m">${m ? MESES[Number(m) - 1] : ''}</div><div class="y">${y || ''}</div></div>
     <div style="flex:1;min-width:0">
       <h3>${esc(e.nombre)}</h3>
       <div class="muted small">${e.hora ? '🕘 ' + esc(e.hora) + ' · ' : ''}${e.lugar ? '📍 ' + esc(e.lugar) : ''}</div>
       <div class="more">${esc(e.desc)}${fotos ? `<div class="photos">${fotos}</div>` : ''}
         ${safeUrl(e.inscripcion) && e.proximo ? `<a class="link-btn" href="${esc(e.inscripcion)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">✍️ Inscribirme</a>` : ''}
+        ${inscBlock(e)}
         ${albumBtn(e.album)}</div>
     </div></div>`;
+}
+
+// ── Inscripción en la app (Voy solo / Voy acompañado) ──
+const OPEN = new Set();
+function togEv(el, id) { el.classList.toggle('open'); if (id) el.classList.contains('open') ? OPEN.add(id) : OPEN.delete(id); }
+function inscBlock(e) {
+  if (e.insc !== 'app' || !e.proximo) return '';
+  const id = esc(JSON.stringify(e.id));
+  const lleno = e.cupos && e.nInsc >= e.cupos;
+  const n = e.cupos
+    ? `<div class="n">${e.nInsc} de ${e.cupos} cupos ocupados${e.nEspera ? ' · ' + e.nEspera + ' en lista de espera' : ''}</div>`
+    : e.nInsc ? `<div class="n">${e.nInsc} ${e.nInsc === 1 ? 'socio inscrito' : 'socios inscritos'} · ${e.nPersonas} ${e.nPersonas === 1 ? 'persona' : 'personas'}</div>` : '';
+  if (e.mio) {
+    const otro = e.mio === 'acompanado' ? 'solo' : 'acompanado';
+    const estado = e.espera
+      ? `<div class="wait">⏳ Estás en lista de espera · N° ${e.espera} · ${e.mio === 'acompanado' ? 'acompañado' : 'solo'}</div><div class="n" style="margin:-4px 0 8px">Si se libera un cupo pasas a inscrito y te avisamos por correo.</div>`
+      : `<div class="ok">✅ Estás inscrito · ${e.mio === 'acompanado' ? 'vas acompañado' : 'vas solo'}</div>`;
+    return `<div class="insc" onclick="event.stopPropagation()">${estado}
+      <div class="row"><button class="sec" onclick="inscribir(${id}, '${otro}', this)">Cambiar a ${otro === 'solo' ? 'solo' : 'acompañado'}</button>
+      <button class="sec" onclick="inscribir(${id}, 'cancelar', this)">${e.espera ? 'Salir de la lista' : 'Cancelar inscripción'}</button></div>${n}</div>`;
+  }
+  return `<div class="insc" onclick="event.stopPropagation()"><div class="t">✍️ Inscribirme${lleno ? ' · cupos completos' : ''}</div>
+    ${lleno ? '<div class="n" style="margin:-4px 0 8px">Si te inscribes ahora quedas en lista de espera.</div>' : ''}
+    <div class="row"><button onclick="inscribir(${id}, 'solo', this)">🙋 Voy solo</button>
+    <button onclick="inscribir(${id}, 'acompanado', this)">👥 Voy acompañado</button></div>${n}</div>`;
+}
+async function inscribir(id, modo, btn) {
+  const ev = (DATA.eventos || []).find(x => x.id === id);
+  if (!ev) return;
+  if (modo === 'cancelar' && !confirm('¿Cancelar tu inscripción a ' + ev.nombre + '?')) return;
+  btn.closest('.insc').querySelectorAll('button').forEach(b => b.disabled = true);
+  btn.textContent = '⏳ Guardando…';
+  const r = DEMO ? { ok: true, mio: modo === 'cancelar' ? '' : modo, espera: modo === 'cancelar' || !ev.cupos || ev.nInsc < ev.cupos || (ev.mio && !ev.espera) ? 0 : (ev.espera || ev.nEspera + 1), cupos: ev.cupos, nInsc: ev.cupos ? Math.min(ev.cupos, ev.nInsc + (ev.mio ? 0 : 1)) : ev.nInsc + (ev.mio ? 0 : 1), nPersonas: ev.nPersonas, nEspera: ev.nEspera }
+                 : await api({ action: 'inscribir', token: store.get(K_TOKEN), evento: id, modo });
+  OPEN.add(id);
+  if (!r) { toast('Sin conexión. Inténtalo de nuevo.'); render(); return; }
+  if (!r.ok) {
+    if (r.error === 'sesion') { clearSession(); showLogin(); return; }
+    toast(r.error || 'No se pudo guardar'); render(); return;
+  }
+  Object.assign(ev, { mio: r.mio, espera: r.espera || 0, cupos: r.cupos || 0, nInsc: r.nInsc, nPersonas: r.nPersonas, nEspera: r.nEspera || 0 });
+  store.set(K_CACHE, JSON.stringify(DATA));
+  render();
+  toast(modo === 'cancelar' ? 'Inscripción cancelada' : r.espera ? '⏳ Quedaste en lista de espera (N° ' + r.espera + ')' : r.mio === 'acompanado' ? '✓ Inscrito: vas acompañado' : '✓ Inscrito: vas solo');
 }
 
 // ── Fotos ──
@@ -544,7 +598,7 @@ function demoData() {
     config:{ 'Bienvenida':'Pasión · Aventura · Camaradería', 'Contacto directiva':'contacto@ejemplo.cl' },
     eventos:[
       { fecha:dd(20), hora:'09:00', nombre:'Rally de Primavera', lugar:'Valle de Casablanca', desc:'Ruta por el valle con almuerzo en viña.\nPunto de encuentro: estación de servicio a la salida de Santiago.', inscripcion:'https://forms.google.com/', fotos:[], proximo:true },
-      { fecha:dd(48), hora:'11:00', nombre:'Track Day del Club', lugar:'Autódromo', desc:'Jornada en pista con instructores y asado de camaradería.', inscripcion:'', fotos:[], proximo:true },
+      { fecha:dd(48), hora:'11:00', nombre:'Track Day del Club', lugar:'Autódromo', desc:'Jornada en pista con instructores y asado de camaradería.', inscripcion:'', insc:'app', id:'demo-track', mio:'', cupos:8, nInsc:8, nPersonas:12, nEspera:1, fotos:[], proximo:true },
       { fecha:dd(-35), hora:'10:00', nombre:'Cena Aniversario', lugar:'Santiago', desc:'Celebración de los 22 años del club.', inscripcion:'', fotos:[], proximo:false, album:'Cena Aniversario' } ],
     convenios:[
       { cat:'Automotriz', icono:'🔧', nombre:'Taller de ejemplo', beneficio:'15% de descuento en mantención', desc:'Presentar la app al llegar. Válido para socios activos.', codigo:'FCC15', hasta:`${y}-12-31`, contacto:'https://ejemplo.cl' },
