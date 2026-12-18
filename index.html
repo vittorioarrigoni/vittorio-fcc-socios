@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <title>Ferrari Club Chile · Socios</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -285,7 +286,7 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbNEY3YCT0Sy6mPbq6FnT2WzFEHzQ4UZ9LjShVjIV5phskwN5w6tfxeSB_Viu2B1p1LA/exec';
 
 const DEMO = !SCRIPT_URL;
-const APP_VERSION = '2026-12-18';
+const APP_VERSION = '2026-12-18b';
 const K_TOKEN = 'fccs_token', K_CACHE = 'fccs_cache', K_NAME = 'fccs_name';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
@@ -306,7 +307,7 @@ function fmtFecha(f, largo) {
 function img(url) {
   const u = String(url || '').trim();
   const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
-  return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1200&v=2` : u;
+  return m ? `https://lh3.googleusercontent.com/d/${m[1]}=w1200` : u;
 }
 const safeUrl = u => /^(https?:|mailto:|tel:)/i.test(u) ? u : '';
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
@@ -828,7 +829,8 @@ function f1VCarreras() {
 }
 
 // ── Fotos ──
-const driveImg = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}&v=2`;   // v=2: evita fotos fallidas guardadas en el celular
+// Fotos de Drive: dirección directa de imagen (la de "thumbnail" falla dentro de la app instalada en iPhone)
+const driveImg = (id, w) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w}`;
 const nkey = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function findAlbum(name) { return (DATA.galeria || []).find(g => nkey(g.album) === nkey(name)); }
 function albumBtn(name) {
