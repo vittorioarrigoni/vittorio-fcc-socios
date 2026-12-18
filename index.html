@@ -169,6 +169,13 @@
   .upd .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-right:6px; vertical-align:middle; }
 
   /* Concurso F1 */
+  .row2 { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .row2 button { flex:1 1 120px; min-height:42px; padding:9px 10px; border-radius:9px; border:1px solid var(--red); background:var(--red); color:#fff; font-weight:600; font-size:14px; cursor:pointer; }
+  .row2 button.sec { background:transparent; color:#e6e6e6; border-color:var(--border); }
+  .row2 button:disabled { opacity:.6; }
+  .row2.pens button { flex:1 1 60px; font-size:13px; min-height:38px; }
+  .seg button { padding:10px 4px; font-size:15px; }
+
   .f1race { display:flex; gap:12px; align-items:center; }
   .f1race .fl { font-size:30px; line-height:1; }
   .f1race b { font-size:16px; }
@@ -278,7 +285,7 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbNEY3YCT0Sy6mPbq6FnT2WzFEHzQ4UZ9LjShVjIV5phskwN5w6tfxeSB_Viu2B1p1LA/exec';
 
 const DEMO = !SCRIPT_URL;
-const APP_VERSION = '2026-12-17-f1';
+const APP_VERSION = '2026-12-17-f1b';
 const K_TOKEN = 'fccs_token', K_CACHE = 'fccs_cache', K_NAME = 'fccs_name';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
@@ -549,14 +556,15 @@ function vF1() {
   if (!F) return `<h2 class="sec">Concurso F1</h2><div class="card muted small">El concurso no está disponible en este momento. Toca ☰ → Actualizar ahora.</div>`;
   if (!F1SEG) F1SEG = F.participa ? 'apuesta' : 'ranking';
   if (!F.participa && F1SEG === 'apuesta') F1SEG = 'ranking';
-  const segs = (F.participa ? [['apuesta', 'APOSTAR']] : []).concat([['ranking', 'RANKING'], ['carreras', 'CARRERAS']]);
+  const segs = (F.participa ? [['apuesta', 'APOSTAR']] : []).concat([['ranking', 'RANKING'], ['carreras', 'CARRERAS']], F.admin ? [['admin', 'ADMIN']] : []);
   if (F1SEG !== 'apuesta') f1CargarPub(false);
+  if (F1SEG === 'admin' && !F.admin) F1SEG = 'ranking';
   return `<h2 class="sec">Concurso F1 ${F.temporada}</h2>
     ${F.participa ? '' : `<div class="card f1join"><b>🏎️ ¿Quieres participar?</b>
       <div class="small" style="margin:6px 0 10px;line-height:1.5;color:#e0e0e0">En cada fecha eliges los 5 primeros pilotos y los 5 primeros equipos. Si te inscribes con la temporada empezada, partes con 0 en las carreras ya corridas.</div>
       <button class="link-btn" style="border:none;width:100%;font-size:15px;cursor:pointer" onclick="f1Inscribirme(this)" ${F1BUSY ? 'disabled' : ''}>Quiero participar</button></div>`}
     <div class="seg">${segs.map(([k, l]) => `<button class="${F1SEG === k ? 'on' : ''}" onclick="F1SEG='${k}';render()">${l}</button>`).join('')}</div>
-    ${F1SEG === 'apuesta' ? f1VApuesta() : F1SEG === 'ranking' ? f1VRanking() : f1VCarreras()}`;
+    ${F1SEG === 'apuesta' ? f1VApuesta() : F1SEG === 'ranking' ? f1VRanking() : F1SEG === 'admin' ? f1VAdmin() : f1VCarreras()}`;
 }
 
 function f1VApuesta() {
@@ -627,6 +635,119 @@ async function f1Inscribirme(btn) {
   store.set(K_CACHE, JSON.stringify(DATA));
   render(); window.scrollTo(0, 0);
   toast('🏎️ ¡Ya estás en el concurso!');
+}
+
+// ── Administración del concurso (solo directiva) ──
+const F1ADM = { num: null, data: {}, cargando: false, editRes: false, res: null, man: null };
+function f1AdmNumDefecto() {
+  const F = DATA.f1, P = F1PUB;
+  const sinRes = F.carreras.filter(c => !c.cancelada && f1Status(c) === 'closed' && !(P && (P.races || []).some(r => r.num === c.num && r.result)));
+  return sinRes.length ? sinRes[sinRes.length - 1].num : (f1Prox() || F.carreras[F.carreras.length - 1]).num;
+}
+async function f1AdmCargar(num, force) {
+  F1ADM.num = num;
+  if (F1ADM.data[num] && !force) return render();
+  F1ADM.cargando = true; render();
+  const r = await (DEMO ? Promise.resolve(demoF1Adm(num)) : api({ action: 'f1admin', token: store.get(K_TOKEN), num }));
+  F1ADM.cargando = false;
+  if (r && r.ok) F1ADM.data[num] = r; else toast(r && r.error || 'Sin conexión');
+  if (TAB === 'f1') render();
+}
+async function f1AdmEnviar(params, btn, okMsg) {
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Guardando…'; }
+  const r = DEMO ? await Promise.resolve(demoF1AdmAccion(params)) : await api(Object.assign({ token: store.get(K_TOKEN), num: F1ADM.num }, params));
+  if (!r || !r.ok) { render(); return alert(r && r.error || 'Sin conexión. Inténtalo de nuevo.'); }
+  F1ADM.data[F1ADM.num] = r; F1ADM.editRes = false; F1ADM.man = null; F1PUB_T = 0;
+  render(); toast(okMsg || '✓ Guardado');
+  f1CargarPub(true);
+}
+function f1AdmSel(kind, i, list, val, onch) {
+  return `<div class="f1pick"><span class="pos p${i + 1}">${i + 1}°</span><select onchange="${onch}"><option value="">— ${kind} ${i + 1}° —</option>${list.map(x => `<option${x === val ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+}
+function f1AdmPiloto(obj, i, v) {
+  const o = F1ADM[obj]; o.d[i] = v;
+  const eq = DATA.f1.pilotoEquipo && DATA.f1.pilotoEquipo[v];
+  if (eq) o.t[i] = eq;
+  render();
+}
+function f1AdmForm(obj) {
+  const F = DATA.f1, o = F1ADM[obj];
+  return `<div class="lbl" style="margin-top:10px">🏎️ PILOTOS</div>${[0, 1, 2, 3, 4].map(i => f1AdmSel('Piloto', i, F.pilotos, o.d[i], `f1AdmPiloto('${obj}',${i},this.value)`)).join('')}
+    <div class="lbl" style="margin-top:10px">🏭 EQUIPOS${obj === 'res' ? ' <span style="text-transform:none;letter-spacing:0">(se completan solos según el piloto)</span>' : ''}</div>${[0, 1, 2, 3, 4].map(i => f1AdmSel('Equipo', i, F.equipos, o.t[i], `F1ADM.${obj}.t[${i}]=this.value`)).join('')}`;
+}
+const f1PenTxt = b => b.manual !== null && b.manual !== undefined ? (b.pen ? `−${b.pen} (manual)` : 'sin penalización (manual)') : b.pen ? `−${b.pen} por hora de envío` : 'a tiempo';
+function f1VAdmin() {
+  const F = DATA.f1;
+  if (F1ADM.num === null) { const n0 = f1AdmNumDefecto(); F1ADM.num = n0; setTimeout(() => f1AdmCargar(n0), 0); return '<div class="empty">⏳ Cargando…</div>'; }
+  const c = F.carreras.find(x => x.num === F1ADM.num), A = F1ADM.data[F1ADM.num];
+  let html = `<select class="search" onchange="F1ADM.editRes=false;F1ADM.man=null;f1AdmCargar(Number(this.value))">${F.carreras.map(x => `<option value="${x.num}"${x.num === c.num ? ' selected' : ''}>${x.flag} R${x.num} · ${esc(x.name)} (${esc(x.date)})${x.cancelada ? ' · cancelada' : ''}</option>`).join('')}</select>`;
+  if (!A) return html + `<div class="empty">${F1ADM.cargando ? '⏳ Cargando…' : 'No se pudo cargar.'}</div>`;
+  const cerrada = f1Status(c) === 'closed';
+  // Resultado
+  html += `<div class="card"><b>🏁 Resultado oficial</b>`;
+  if (A.res && !F1ADM.editRes) {
+    html += `<div class="f1two" style="margin-top:8px"><div>${f1Lista(A.res.d)}</div><div>${f1Lista(A.res.t)}</div></div>
+      <div class="row2"><button class="sec" onclick="F1ADM.editRes=true;F1ADM.res={d:${esc(JSON.stringify(A.res.d))},t:${esc(JSON.stringify(A.res.t))}};render()">✏️ Corregir</button>
+      <button class="sec" onclick="if(confirm('¿Borrar el resultado de esta carrera? Los puntajes de la fecha quedan en blanco.'))f1AdmEnviar({action:'f1resultado',borrar:'1'},this,'Resultado borrado')">🗑️ Borrar</button></div>`;
+  } else if (!cerrada && !F1ADM.editRes) {
+    html += `<div class="small muted" style="margin-top:6px">Se ingresa después de la carrera (las apuestas cierran ${f1Fmt(c.quali)}).</div>`;
+  } else {
+    if (!F1ADM.res) F1ADM.res = { d: ['', '', '', '', ''], t: ['', '', '', '', ''] };
+    html += f1AdmForm('res') + `<div class="small muted" style="margin:8px 0">Al guardar se calculan los puntajes y se actualiza el ranking en la app.</div>
+      <div class="row2"><button onclick="f1AdmGuardarRes(this)">GUARDAR RESULTADO</button>${A.res ? '<button class="sec" onclick="F1ADM.editRes=false;F1ADM.res=null;render()">Cancelar</button>' : ''}</div>`;
+  }
+  html += '</div>';
+  // Apuestas
+  const penBtns = b => ['auto', 0, 1, 2].map(p => { const on = p === 'auto' ? (b.manual === null || b.manual === undefined) : b.manual === p;
+    return `<button class="${on ? '' : 'sec'}" onclick="f1AdmEnviar({action:'f1pen',n:${esc(JSON.stringify(b.n))},pen:'${p}'},this,'✓ Penalización actualizada')">${p === 'auto' ? 'Automática' : p ? '−' + p : 'Sin pen.'}</button>`; }).join('');
+  html += `<h2 class="sec" style="margin-top:18px;font-size:18px">Apuestas (${A.bets.length})</h2>`;
+  html += A.bets.length ? A.bets.map(b => `<details class="card f1bet"><summary><b>${esc(b.n)}</b>${b.pen ? ` <span class="chip red">−${b.pen}</span>` : ''}<span class="tt">${b.pts != null ? b.pts : ''}</span></summary>
+    <div class="f1two" style="margin-top:8px"><div>${f1Lista(b.d, A.res && A.res.d)}</div><div>${f1Lista(b.t, A.res && A.res.t)}</div></div>
+    <div class="small muted" style="margin-top:6px">Enviada ${b.ts ? f1Fmt(b.ts) : '—'} · ${f1PenTxt(b)}</div>
+    <div class="lbl" style="margin-top:10px">PENALIZACIÓN</div><div class="row2 pens">${penBtns(b)}</div>
+    <div class="row2"><button class="sec" onclick="if(confirm('¿Eliminar la apuesta de ${esc(b.n.replace(/'/g, ''))}? Podrá volver a apostar si la carrera sigue abierta.'))f1AdmEnviar({action:'f1borrar',n:${esc(JSON.stringify(b.n))}},this,'Apuesta eliminada')">🗑️ Eliminar apuesta</button></div></details>`).join('')
+    : '<div class="card small muted">Aún no hay apuestas para esta carrera.</div>';
+  if (A.tarde && A.tarde.length) html += `<div class="card small"><b style="color:var(--gold)">⛔ Fuera de plazo (no cuentan)</b><div class="muted" style="margin:4px 0 8px">Enviadas después del cierre. Para que cuenten, asígnales una penalización.</div>
+    ${A.tarde.map(b => `<div style="margin-bottom:8px">${esc(b.n)} · ${b.ts ? f1Fmt(b.ts) : ''}<div class="row2 pens">${[0, 1, 2].map(p => `<button class="sec" onclick="f1AdmEnviar({action:'f1pen',n:${esc(JSON.stringify(b.n))},pen:'${p}'},this,'✓ Apuesta aceptada')">${p ? 'Aceptar −' + p : 'Aceptar sin pen.'}</button>`).join('')}</div></div>`).join('')}</div>`;
+  // Faltan + apuesta a mano
+  html += `<div class="card small"><b style="color:var(--gold)">⏳ Sin apuesta (${A.faltan.length})</b><div style="margin-top:6px;line-height:1.6">${A.faltan.map(esc).join(', ') || '—'}</div>`;
+  if (A.faltan.length) {
+    if (!F1ADM.man) html += `<div class="row2"><button class="sec" onclick="F1ADM.man={n:'',d:['','','','',''],t:['','','','',''],pen:0};render()">✍️ Registrar apuesta a mano</button></div>`;
+    else html += `<div class="lbl" style="margin-top:12px">SOCIO</div><select class="search" style="margin-bottom:4px" onchange="F1ADM.man.n=this.value"><option value="">— Elegir —</option>${A.faltan.map(n => `<option${F1ADM.man.n === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      ${f1AdmForm('man')}<div class="lbl" style="margin-top:10px">PENALIZACIÓN</div>
+      <select class="search" onchange="F1ADM.man.pen=Number(this.value)">${[0, 1, 2].map(p => `<option value="${p}"${F1ADM.man.pen === p ? ' selected' : ''}>${p ? '−' + p + ' punto' + (p > 1 ? 's' : '') : 'Sin penalización'}</option>`).join('')}</select>
+      <div class="row2"><button onclick="f1AdmGuardarMan(this)">GUARDAR APUESTA</button><button class="sec" onclick="F1ADM.man=null;render()">Cancelar</button></div>`;
+  }
+  html += '</div><div class="small muted" style="text-align:center;margin-top:8px">Los cambios quedan anotados en la planilla del concurso.</div>';
+  return html;
+}
+function f1AdmValida(o) {
+  if (o.d.some(x => !x) || o.t.some(x => !x)) { alert('Completa los 5 pilotos y los 5 equipos.'); return false; }
+  if (new Set(o.d).size < 5) { alert('Hay pilotos repetidos.'); return false; }
+  return true;
+}
+function f1AdmGuardarRes(btn) {
+  const o = F1ADM.res; if (!f1AdmValida(o)) return;
+  if (!confirm('¿Guardar este resultado?\n\n' + o.d.map((x, i) => (i + 1) + '° ' + x + '  ·  ' + o.t[i]).join('\n'))) return;
+  f1AdmEnviar({ action: 'f1resultado', pilotos: JSON.stringify(o.d), equipos: JSON.stringify(o.t) }, btn, '🏁 Resultado guardado y ranking actualizado');
+}
+function f1AdmGuardarMan(btn) {
+  const o = F1ADM.man; if (!o.n) return alert('Elige el socio.'); if (!f1AdmValida(o)) return;
+  f1AdmEnviar({ action: 'f1manual', n: o.n, pilotos: JSON.stringify(o.d), equipos: JSON.stringify(o.t), pen: o.pen }, btn, '✓ Apuesta registrada');
+}
+// Demo de la administración
+function demoF1Adm(num) {
+  const F = DATA.f1, P = demoF1Pub(), r = P.races.find(x => x.num === num) || {};
+  const bets = (r.bets || []).map(b => ({ n: b.n, d: b.d, t: b.t, ts: new Date().toISOString(), pen: b.pen, auto: b.pen, manual: null, pts: b.pts }));
+  return { ok: true, num, res: r.result || null, bets, tarde: [], faltan: F.participantes.filter(n => !bets.some(b => b.n === n)) };
+}
+function demoF1AdmAccion(p) {
+  const A = JSON.parse(JSON.stringify(F1ADM.data[F1ADM.num]));
+  if (p.action === 'f1resultado') A.res = p.borrar ? null : { d: JSON.parse(p.pilotos), t: JSON.parse(p.equipos) };
+  if (p.action === 'f1pen') A.bets.forEach(b => { if (b.n === p.n) { b.manual = p.pen === 'auto' ? null : Number(p.pen); b.pen = b.manual === null ? b.auto : b.manual; } });
+  if (p.action === 'f1borrar') { A.bets = A.bets.filter(b => b.n !== p.n); A.faltan.push(p.n); }
+  if (p.action === 'f1manual') { A.bets.push({ n: p.n, d: JSON.parse(p.pilotos), t: JSON.parse(p.equipos), ts: new Date().toISOString(), pen: Number(p.pen), auto: 0, manual: Number(p.pen), pts: null }); A.faltan = A.faltan.filter(n => n !== p.n); }
+  return A;
 }
 
 // Ranking y resultados publicados por el admin
@@ -870,7 +991,8 @@ function demoF1() {
     carreras: [c(1, 'GP Baréin', '🇧🇭', -14 * 24, true), c(2, 'GP Arabia Saudita', '🇸🇦', -7 * 24), c(3, 'GP Australia', '🇦🇺', 40, true), c(4, 'GP Japón', '🇯🇵', 40 + 7 * 24)],
     pilotos: ["Max Verstappen","Isack Hadjar","Lewis Hamilton","Charles Leclerc","George Russell","Kimi Antonelli","Lando Norris","Oscar Piastri","Fernando Alonso","Carlos Sainz"],
     equipos: ["Red Bull Racing","Ferrari","Mercedes","McLaren","Aston Martin","Williams"],
-    vivos: { 3: ['Carla Muñoz', 'Felipe Vargas', 'Daniela Rojas'] }, mias: {} };
+    vivos: { 3: ['Carla Muñoz', 'Felipe Vargas', 'Daniela Rojas'] }, mias: {}, admin: true,
+    pilotoEquipo: { 'Max Verstappen':'Red Bull Racing','Isack Hadjar':'Red Bull Racing','Lewis Hamilton':'Ferrari','Charles Leclerc':'Ferrari','George Russell':'Mercedes','Kimi Antonelli':'Mercedes','Lando Norris':'McLaren','Oscar Piastri':'McLaren','Fernando Alonso':'Aston Martin','Carlos Sainz':'Williams' } };
 }
 function demoF1Pub() {
   const F = DATA.f1, R = F.carreras;
