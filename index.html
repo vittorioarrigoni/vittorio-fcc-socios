@@ -167,6 +167,40 @@
   #sync { position:fixed; top:env(safe-area-inset-top, 0px); left:0; right:0; height:4px; z-index:70; background:linear-gradient(90deg,transparent,var(--red-text),transparent); background-size:50% 100%; background-repeat:no-repeat; animation:sync 1s linear infinite; }
   @keyframes sync { from { background-position:-50% 0; } to { background-position:150% 0; } }
   .upd .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-right:6px; vertical-align:middle; }
+
+  /* Concurso F1 */
+  .f1race { display:flex; gap:12px; align-items:center; }
+  .f1race .fl { font-size:30px; line-height:1; }
+  .f1race b { font-size:16px; }
+  .f1box { margin-top:10px; padding:10px 12px; border-radius:9px; background:var(--card2); border:1px solid var(--border); font-size:14px; line-height:1.45; }
+  .f1box.ok { border-color:#22c55e66; background:#22c55e14; }
+  .f1box.p1 { border-color:#f59e0b77; background:#f59e0b14; color:#fcd38a; }
+  .f1box.p2 { border-color:#e1060088; background:#e1060018; color:#ff9a94; }
+  .lbl { font-size:12px; letter-spacing:1.5px; color:var(--muted); font-weight:600; margin-bottom:6px; }
+  .f1pick { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .f1pick .pos { width:34px; flex-shrink:0; text-align:center; font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:18px; color:var(--muted); }
+  .f1pick .pos.p1 { color:var(--gold); } .f1pick .pos.p2 { color:#d8d8d8; } .f1pick .pos.p3 { color:#d9925a; }
+  .f1pick select { flex:1; min-width:0; padding:12px 10px; border-radius:9px; border:1px solid var(--border); background:var(--card2); color:var(--text); font-size:16px; }
+  .f1two { display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:14px; line-height:1.7; }
+  .f1two .hit { color:#7ee2a0; font-weight:600; }
+  .f1join { border-color:#e1060066; background:linear-gradient(120deg,#2a0000,#1a1a1a 70%); }
+  .f1rk { display:flex; align-items:center; gap:12px; padding:10px 14px; margin-bottom:6px; }
+  .f1rk .ps { width:30px; height:30px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--card2); font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:16px; }
+  .f1rk .ps.p1 { background:var(--gold); color:#000; } .f1rk .ps.p2 { background:#c9c9c9; color:#000; } .f1rk .ps.p3 { background:#cd7f32; color:#000; }
+  .f1rk .tt, .f1bet .tt { margin-left:auto; font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:22px; }
+  .f1rk.yo, .f1bet.yo { border-color:var(--red); }
+  .f1bet summary { display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; }
+  .f1bet summary::-webkit-details-marker { display:none; }
+  .rkw { overflow-x:auto; border:1px solid var(--border); border-radius:10px; }
+  .rkt { border-collapse:collapse; font-size:13px; white-space:nowrap; }
+  .rkt th, .rkt td { padding:7px 8px; text-align:center; border-bottom:1px solid #2a2a2a; }
+  .rkt th { background:var(--card2); font-weight:600; font-size:12px; }
+  .rkt .nm { text-align:left; position:sticky; left:0; background:var(--card); }
+  .rkt th.nm { background:var(--card2); }
+  .rkt tr.yo td { background:#2a0000; }
+  .rkt .tot { font-weight:700; color:var(--gold); }
+  .rkt .dr { color:#f59e0b; text-decoration:line-through; }
+  .rkt .nb { color:var(--muted); }
 </style>
 </head>
 <body>
@@ -210,6 +244,7 @@
   <nav class="tabs">
     <button data-t="inicio" onclick="go('inicio')"><span class="i">🏠</span>Inicio</button>
     <button data-t="eventos" onclick="go('eventos')"><span class="i">🏁</span>Eventos</button>
+    <button data-t="f1" onclick="go('f1')"><span class="i">🏎️</span>F1</button>
     <button data-t="convenios" onclick="go('convenios')"><span class="i">🎁</span>Convenios</button>
     <button data-t="socios" onclick="go('socios')"><span class="i">👥</span>Socios</button>
     <button data-t="galeria" onclick="go('galeria')"><span class="i">📸</span>Galería</button>
@@ -243,7 +278,7 @@
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbNEY3YCT0Sy6mPbq6FnT2WzFEHzQ4UZ9LjShVjIV5phskwN5w6tfxeSB_Viu2B1p1LA/exec';
 
 const DEMO = !SCRIPT_URL;
-const APP_VERSION = '2026-12-12d';
+const APP_VERSION = '2026-12-17-f1';
 const K_TOKEN = 'fccs_token', K_CACHE = 'fccs_cache', K_NAME = 'fccs_name';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
@@ -365,6 +400,7 @@ async function refresh(showMsg) {
 async function doRefresh(showMsg) {
   const token = store.get(K_TOKEN);
   if (!token) return showLogin();
+  if (showMsg === true) F1PUB_T = 0;
   const r = DEMO ? demoData() : await api({ action:'datos', token });
   if (!r) { if (showMsg) toast('Sin conexión: mostrando lo último guardado'); return; }
   if (!r.ok) { if (r.error === 'sesion') { clearSession(); showLogin(); document.getElementById('login-err').textContent = 'Este dispositivo fue desconectado (por ejemplo, porque activaste otro). Solicita un código nuevo a la directiva.'; return; }
@@ -377,6 +413,7 @@ async function doRefresh(showMsg) {
   document.getElementById('who').textContent = r.yo ? `${r.yo.nombre} · ${r.yo.cargo}` : '';
   render();
   if (showMsg === true && !DEMO) toast('Información actualizada');
+  if (TAB === 'f1' && F1SEG !== 'apuesta') f1CargarPub(showMsg === true);
 }
 
 // ── Navegación ──
@@ -388,7 +425,7 @@ function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = document.getElementById('view');
   if (!DATA) { v.innerHTML = '<div class="empty">⏳ Cargando...</div>'; return; }
-  v.innerHTML = ({ inicio:vInicio, eventos:vEventos, convenios:vConvenios, socios:vSocios, galeria:vGaleria }[TAB])() +
+  v.innerHTML = ({ inicio:vInicio, eventos:vEventos, f1:vF1, convenios:vConvenios, socios:vSocios, galeria:vGaleria }[TAB])() +
     `<div class="upd"><span class="dot"></span>Actualizado ${new Date(DATA.actualizado).toLocaleString('es-CL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' })}${DEMO ? ' · DEMO' : ''}</div>`;
 }
 
@@ -464,6 +501,195 @@ async function inscribir(id, modo, btn) {
   toast(modo === 'cancelar' ? 'Inscripción cancelada' : r.espera ? '⏳ Quedaste en lista de espera (N° ' + r.espera + ')' : r.mio === 'acompanado' ? '✓ Inscrito: vas acompañado' : '✓ Inscrito: vas solo');
 }
 
+// ═══════════════════════════════════════════════════════════
+// CONCURSO F1
+// ═══════════════════════════════════════════════════════════
+let F1SEG = null, F1RC = null, F1PUB = null, F1PUB_T = 0, F1PUB_LOADING = false, F1RKV = 'lista', F1BUSY = false;
+const F1SEL = {};   // apuesta en preparación: { num: { d:[idx..], t:[idx..] } }
+try { const c = JSON.parse(store.get('fccs_f1pub') || 'null'); if (c) { F1PUB = c; } } catch (e) {}
+const f1Fmt = (iso, o) => new Date(iso).toLocaleString('es-CL', Object.assign({ timeZone:'America/Santiago', weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }, o || {}));
+function f1Status(c) {
+  const t = Date.now();
+  if (t >= new Date(c.quali).getTime()) return 'closed';
+  if (t < new Date(c.open + 'T00:00:00-03:00').getTime()) return 'soon';
+  if (t < new Date(c.fri).getTime()) return 'open';
+  if (t < new Date(c.p3).getTime()) return 'p1';
+  return 'p2';
+}
+const f1Abierta = c => ['open', 'p1', 'p2'].includes(f1Status(c));
+function f1Prox() { const F = DATA.f1; return F ? F.carreras.find(c => f1Status(c) !== 'closed') || null : null; }
+function f1Aviso(c) {
+  const st = f1Status(c), cierre = f1Fmt(c.quali);
+  if (st === 'soon') return `<div class="f1box">⏳ Las apuestas abren el ${f1Fmt(c.open + 'T12:00:00-03:00', { hour:undefined, minute:undefined })}.</div>`;
+  if (st === 'open') return `<div class="f1box ok">✅ Apuestas abiertas · <b>sin penalización</b> hasta el ${f1Fmt(c.fri)}.</div>`;
+  if (st === 'p1') return `<div class="f1box p1">⚠️ Si apuestas ahora: <b>−1 punto</b> (hasta el inicio de ${c.sprint ? 'la carrera Sprint' : 'la FP3'}, ${f1Fmt(c.p3)}).</div>`;
+  if (st === 'p2') return `<div class="f1box p2">🚨 Si apuestas ahora: <b>−2 puntos</b>. Cierra al iniciar la Clasificación: ${cierre}.</div>`;
+  return `<div class="f1box">🔒 Apuestas cerradas.</div>`;
+}
+const f1Cab = c => `<div class="f1race"><span class="fl">${c.flag}</span><div style="flex:1;min-width:0"><b>R${c.num} · ${esc(c.name)}</b>
+  <div class="small muted">${esc(c.date)}${c.sprint ? ' · <span class="chip gold">⚡ Sprint</span>' : ''}</div></div></div>`;
+const f1Lista = (arr, hits) => arr.map((x, i) => `<div class="${hits && hits[i] === x ? 'hit' : ''}"><span class="muted">${i + 1}°</span> ${esc(x)}</div>`).join('');
+
+// Tarjeta en Inicio
+function f1Inicio() {
+  const F = DATA.f1, c = f1Prox();
+  if (!F || !c) return '';
+  const st = f1Status(c), mia = F.mias && F.mias[c.num];
+  let linea;
+  if (!F.participa) linea = '<span class="muted">Mira el ranking o inscríbete para participar.</span>';
+  else if (mia) linea = '<span style="color:#7ee2a0;font-weight:600">✅ Ya apostaste</span>';
+  else if (st === 'soon') linea = `<span class="muted">Apuestas abren el ${f1Fmt(c.open + 'T12:00:00-03:00', { hour:undefined, minute:undefined })}</span>`;
+  else linea = `<span style="color:var(--gold);font-weight:600">⏳ Aún no apuestas</span> <span class="muted">· cierra ${f1Fmt(c.quali)}</span>`;
+  return `<h2 class="sec" style="margin-top:20px">Concurso F1</h2>
+    <div class="card" style="cursor:pointer" onclick="go('f1')">${f1Cab(c)}<div class="small" style="margin-top:8px">${linea}</div></div>`;
+}
+
+function vF1() {
+  const F = DATA.f1;
+  if (!F) return `<h2 class="sec">Concurso F1</h2><div class="card muted small">El concurso no está disponible en este momento. Toca ☰ → Actualizar ahora.</div>`;
+  if (!F1SEG) F1SEG = F.participa ? 'apuesta' : 'ranking';
+  if (!F.participa && F1SEG === 'apuesta') F1SEG = 'ranking';
+  const segs = (F.participa ? [['apuesta', 'APOSTAR']] : []).concat([['ranking', 'RANKING'], ['carreras', 'CARRERAS']]);
+  if (F1SEG !== 'apuesta') f1CargarPub(false);
+  return `<h2 class="sec">Concurso F1 ${F.temporada}</h2>
+    ${F.participa ? '' : `<div class="card f1join"><b>🏎️ ¿Quieres participar?</b>
+      <div class="small" style="margin:6px 0 10px;line-height:1.5;color:#e0e0e0">En cada fecha eliges los 5 primeros pilotos y los 5 primeros equipos. Si te inscribes con la temporada empezada, partes con 0 en las carreras ya corridas.</div>
+      <button class="link-btn" style="border:none;width:100%;font-size:15px;cursor:pointer" onclick="f1Inscribirme(this)" ${F1BUSY ? 'disabled' : ''}>Quiero participar</button></div>`}
+    <div class="seg">${segs.map(([k, l]) => `<button class="${F1SEG === k ? 'on' : ''}" onclick="F1SEG='${k}';render()">${l}</button>`).join('')}</div>
+    ${F1SEG === 'apuesta' ? f1VApuesta() : F1SEG === 'ranking' ? f1VRanking() : f1VCarreras()}`;
+}
+
+function f1VApuesta() {
+  const F = DATA.f1, c = f1Prox();
+  if (!c) return '<div class="empty">La temporada terminó. ¡Gracias por participar!</div>';
+  const mia = F.mias && F.mias[c.num];
+  const n = (F.vivos[c.num] || []).length;
+  let html = `<div class="card">${f1Cab(c)}`;
+  if (mia) {
+    html += `<div class="ok" style="color:#7ee2a0;font-weight:600;margin:10px 0 8px">✅ Tu apuesta está registrada</div>
+      <div class="f1two"><div><div class="lbl">PILOTOS</div>${f1Lista(mia.d)}</div><div><div class="lbl">EQUIPOS</div>${f1Lista(mia.t)}</div></div>
+      <div class="small muted" style="margin-top:10px">Enviada el ${f1Fmt(mia.ts)}. Si necesitas cambiarla, avisa al administrador del concurso.</div>`;
+  } else {
+    html += f1Aviso(c);
+    if (f1Abierta(c)) {
+      const sel = F1SEL[c.num] || (F1SEL[c.num] = { d: ['', '', '', '', ''], t: ['', '', '', '', ''] });
+      const opts = (list, v) => list.map((x, i) => `<option value="${i}"${String(v) === String(i) ? ' selected' : ''}>${esc(x)}</option>`).join('');
+      const fila = (k, i, list, ph) => `<div class="f1pick"><span class="pos p${i + 1}">${i + 1}°</span>
+        <select onchange="F1SEL[${c.num}].${k}[${i}]=this.value"><option value="">— ${ph} ${i + 1}° —</option>${opts(list, sel[k][i])}</select></div>`;
+      html += `<div class="lbl" style="margin-top:12px">🏎️ PILOTOS</div>${[0, 1, 2, 3, 4].map(i => fila('d', i, F.pilotos, 'Piloto')).join('')}
+        <div class="lbl" style="margin-top:12px">🏭 EQUIPOS</div>${[0, 1, 2, 3, 4].map(i => fila('t', i, F.equipos, 'Equipo')).join('')}
+        <div class="small muted" style="margin:8px 0 10px">Los equipos se pueden repetir; los pilotos no.</div>
+        <button class="btn" style="max-width:none" onclick="f1Enviar(${c.num}, this)" ${F1BUSY ? 'disabled' : ''}>ENVIAR APUESTA</button>`;
+    }
+  }
+  html += `<div class="small muted" style="margin-top:12px">👥 ${n} de ${F.participantes.length} ya apostaron · <a href="#" onclick="F1SEG='carreras';F1RC='r${String(c.num).padStart(2, '0')}';render();return false">ver quiénes</a></div></div>`;
+  return html;
+}
+
+async function f1Enviar(num, btn) {
+  const F = DATA.f1, c = F.carreras.find(x => x.num === num), sel = F1SEL[num];
+  const d = sel.d.map(i => F.pilotos[i]), t = sel.t.map(i => F.equipos[i]);
+  if (d.some(x => !x)) return alert('Elige los 5 pilotos.');
+  if (t.some(x => !x)) return alert('Elige los 5 equipos.');
+  if (new Set(d).size < 5) return alert('No puedes repetir pilotos.');
+  if (!f1Abierta(c)) { render(); return alert('Las apuestas para esta carrera ya cerraron.'); }
+  const st = f1Status(c), pen = st === 'p1' ? 1 : st === 'p2' ? 2 : 0;
+  if (!confirm(`Confirmar apuesta · R${c.num} ${c.name}\n\nPILOTOS\n${d.map((x, i) => (i + 1) + '° ' + x).join('\n')}\n\nEQUIPOS\n${t.map((x, i) => (i + 1) + '° ' + x).join('\n')}` +
+    (pen ? `\n\n⚠️ Esta apuesta tiene −${pen} punto${pen > 1 ? 's' : ''} de penalización.` : '') + '\n\nUna vez enviada no se puede cambiar.')) return;
+  F1BUSY = true; btn.disabled = true; btn.textContent = '⏳ ENVIANDO…';
+  const r = DEMO ? { ok: true, ts: new Date().toISOString(), d, t }
+    : await api({ action: 'f1apostar', token: store.get(K_TOKEN), num, pilotos: JSON.stringify(d), equipos: JSON.stringify(t) });
+  F1BUSY = false;
+  if (!r) { render(); return alert('Sin conexión: tu apuesta NO se envió. Inténtalo de nuevo.'); }
+  if (!r.ok) {
+    if (r.error === 'sesion') { clearSession(); showLogin(); return; }
+    if (r.duplicado) refresh(false);
+    render(); return alert(r.error || 'No se pudo registrar la apuesta.');
+  }
+  F.mias[num] = { d: r.d, t: r.t, ts: r.ts };
+  (F.vivos[num] = F.vivos[num] || []).includes(F.nombre) || F.vivos[num].push(F.nombre);
+  delete F1SEL[num];
+  store.set(K_CACHE, JSON.stringify(DATA));
+  render(); window.scrollTo(0, 0);
+  toast('✅ Apuesta registrada');
+}
+
+async function f1Inscribirme(btn) {
+  if (!confirm('¿Quieres inscribirte en el concurso F1 ' + DATA.f1.temporada + '?')) return;
+  F1BUSY = true; btn.disabled = true; btn.textContent = '⏳ Inscribiendo…';
+  const r = DEMO ? { ok: true, nombre: DATA.yo.nombre } : await api({ action: 'f1inscribir', token: store.get(K_TOKEN) });
+  F1BUSY = false;
+  if (!r || !r.ok) { render(); if (r && r.error === 'sesion') { clearSession(); showLogin(); return; } return alert(r && r.error || 'Sin conexión. Inténtalo de nuevo.'); }
+  const F = DATA.f1;
+  F.participa = true; F.nombre = F.nombre || r.nombre || DATA.yo.nombre;
+  if (!F.participantes.includes(F.nombre)) F.participantes.push(F.nombre);
+  F1SEG = 'apuesta';
+  store.set(K_CACHE, JSON.stringify(DATA));
+  render(); window.scrollTo(0, 0);
+  toast('🏎️ ¡Ya estás en el concurso!');
+}
+
+// Ranking y resultados publicados por el admin
+async function f1CargarPub(force) {
+  if (F1PUB_LOADING || (!force && F1PUB_T && Date.now() - F1PUB_T < 2 * 60 * 1000)) return;
+  F1PUB_LOADING = true;
+  const r = DEMO ? { ok: true, data: demoF1Pub() } : await api({ action: 'f1pub', token: store.get(K_TOKEN) });
+  F1PUB_LOADING = false; F1PUB_T = Date.now();
+  if (r && r.ok) { F1PUB = r.data; store.set('fccs_f1pub', JSON.stringify(r.data)); }
+  if (TAB === 'f1') render();
+}
+function f1VRanking() {
+  const P = F1PUB;
+  if (!P) return `<div class="empty">${F1PUB_LOADING ? '⏳ Cargando ranking…' : 'Aún no hay resultados publicados.'}</div>`;
+  const scored = (P.races || []).filter(r => r.result), rk = P.ranking || [];
+  if (!scored.length || !rk.length) return '<div class="empty">Todavía no hay carreras con resultado.</div>';
+  const yo = DATA.f1.nombre, last = scored[scored.length - 1];
+  let html = P.dropActive ? `<div class="f1box p1">✂️ ${P.dropCount === 1 ? 'Tras la penúltima carrera se descarta la peor fecha de cada socio.' : 'Ranking final: se descartan las 2 peores fechas de cada socio.'}</div>` : '';
+  html += `<div class="chips"><button class="${F1RKV === 'lista' ? 'on' : ''}" onclick="F1RKV='lista';render()">Posiciones</button><button class="${F1RKV === 'detalle' ? 'on' : ''}" onclick="F1RKV='detalle';render()">Detalle por carrera</button></div>`;
+  const posDe = row => row.pos || (rk.findIndex(r => r.total === row.total) + 1);
+  if (F1RKV === 'detalle') {
+    const drops = row => Array.isArray(row.drop) ? row.drop : [];
+    html += `<div class="rkw"><table class="rkt"><thead><tr><th>#</th><th class="nm">Socio</th>${scored.map(r => `<th>${r.flag}<br>R${r.num}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+      ${rk.map(row => `<tr class="${row.n === yo ? 'yo' : ''}"><td>${posDe(row)}</td><td class="nm">${esc(row.n)}</td>${scored.map(r => {
+        const has = row.per[r.id] !== undefined, v = has ? row.per[r.id] : 0;
+        return `<td class="${drops(row).includes(r.id) ? 'dr' : ''}${!has ? ' nb' : ''}">${has ? v : '–'}</td>`; }).join('')}<td class="tot">${row.total}</td></tr>`).join('')}
+      </tbody></table></div><div class="small muted" style="margin-top:6px">Desliza hacia el lado. – = no apostó${P.dropActive ? ' · naranjo = fecha descartada' : ''}.</div>`;
+  } else {
+    html += rk.map(row => { const pos = posDe(row);
+      return `<div class="card f1rk${row.n === yo ? ' yo' : ''}"><div class="ps p${pos}">${pos}</div>
+        <div style="flex:1;min-width:0"><b>${esc(row.n)}</b>${row.n === yo ? ' <span class="chip red">Tú</span>' : ''}
+        <div class="small muted">${last && row.per[last.id] !== undefined ? last.flag + ' última: ' + row.per[last.id] + ' pts' : ''}</div></div>
+        <div class="tt">${row.total}</div></div>`; }).join('');
+  }
+  if (P.updated) html += `<div class="upd">Ranking publicado el ${f1Fmt(P.updated)}</div>`;
+  return html;
+}
+function f1VCarreras() {
+  const F = DATA.f1, P = F1PUB;
+  const pubRace = id => P && (P.races || []).find(r => r.id === id);
+  if (!F1RC) { const c = f1Prox() || F.carreras[F.carreras.length - 1]; const lastRes = P && [...(P.races || [])].reverse().find(r => r.result);
+    F1RC = c && (f1Abierta(c) || !lastRes) ? c.id : lastRes ? lastRes.id : F.carreras[0].id; }
+  const c = F.carreras.find(x => x.id === F1RC) || F.carreras[0], pr = pubRace(c.id);
+  let html = `<select class="search" onchange="F1RC=this.value;render()">${F.carreras.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${x.flag} R${x.num} · ${esc(x.name)} (${esc(x.date)})${pubRace(x.id) && pubRace(x.id).result ? ' ✓' : ''}</option>`).join('')}</select>`;
+  if (pr && pr.result) html += `<div class="card"><div class="f1two"><div><div class="lbl">🏁 RESULTADO PILOTOS</div>${f1Lista(pr.result.d)}</div><div><div class="lbl">🏭 EQUIPOS</div>${f1Lista(pr.result.t)}</div></div></div>`;
+  const bets = pr && pr.closed ? (pr.bets || []) : [];
+  if (bets.length) {
+    if (!pr.result) html += '<div class="small muted" style="margin-bottom:8px">Resultado oficial pendiente. Toca un nombre para ver su apuesta.</div>';
+    html += bets.slice().sort((a, b) => (b.pts ?? -1) - (a.pts ?? -1) || a.n.localeCompare(b.n, 'es')).map(b => `<details class="card f1bet${b.n === F.nombre ? ' yo' : ''}">
+      <summary><b>${esc(b.n)}</b>${b.pen ? ` <span class="chip red">−${b.pen} pen.</span>` : ''}<span class="tt">${b.pts != null ? b.pts : ''}</span></summary>
+      <div class="f1two" style="margin-top:8px"><div><div class="lbl">PILOTOS</div>${f1Lista(b.d, pr.result && pr.result.d)}</div><div><div class="lbl">EQUIPOS</div>${f1Lista(b.t, pr.result && pr.result.t)}</div></div></details>`).join('');
+    return html;
+  }
+  const st = f1Status(c);
+  if (st === 'soon') return html + `<div class="card">${f1Cab(c)}${f1Aviso(c)}</div>`;
+  const ya = (F.vivos[c.num] || []).slice().sort((a, b) => a.localeCompare(b, 'es'));
+  const faltan = F.participantes.filter(n => !ya.includes(n)).sort((a, b) => a.localeCompare(b, 'es'));
+  html += `<div class="card">${f1Cab(c)}<div class="small muted" style="margin-top:8px">🔒 Las apuestas de cada uno se ven después del cierre${st === 'closed' ? ', cuando el administrador las publique' : ' (' + f1Fmt(c.quali) + ')'}.</div></div>
+    <div class="card small"><b style="color:var(--green)">✓ Ya apostaron (${ya.length})</b><div style="margin-top:6px;line-height:1.6">${ya.map(esc).join(', ') || '—'}</div></div>
+    ${st !== 'closed' ? `<div class="card small"><b style="color:var(--gold)">⏳ Faltan (${faltan.length})</b><div style="margin-top:6px;line-height:1.6">${faltan.map(esc).join(', ') || '—'}</div></div>` : ''}`;
+  return html;
+}
+
 // ── Fotos ──
 const driveImg = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
 const nkey = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -519,6 +745,7 @@ function vInicio() {
   return `<div class="hello"><div class="h">¡Hola, ${esc(nombre)}! 🐎</div><div class="s">${esc(DATA.config['Bienvenida'] || 'Pasión · Aventura · Camaradería')}</div></div>
     <h2 class="sec">Próximos eventos</h2>
     ${prox.length ? prox.map(evCard).join('') : '<div class="card muted small">No hay eventos próximos publicados.</div>'}
+    ${f1Inicio()}
     <h2 class="sec" style="margin-top:20px">Avisos</h2>
     ${avisos.length ? avisos.map(a => `<div class="card av-item"><span class="chip">${fmtFecha(a.fecha)}</span><h3>${esc(a.titulo)}</h3><p>${esc(a.texto)}</p></div>`).join('') : '<div class="card muted small">Sin avisos.</div>'}
     ${DATA.config['Contacto directiva'] ? `<div class="card small muted" style="margin-top:16px">✉️ Directiva: <a href="mailto:${esc(DATA.config['Contacto directiva'])}">${esc(DATA.config['Contacto directiva'])}</a></div>` : ''}`;
@@ -629,7 +856,31 @@ function demoData() {
     avisos:[
       { fecha:dd(-1), titulo:'Bienvenidos a la App de Socios', texto:'Aquí encontrarán eventos, convenios y avisos del club. Instálenla en su celular para tenerla siempre a mano.' },
       { fecha:dd(-10), titulo:'Cuotas sociales', texto:'Recordamos que la cuota anual vence el 30 de noviembre.' } ],
+    f1:demoF1(),
     galeria:[ { album:'Cena Aniversario', fecha:dd(-35), portada:'', enlace:'', fotos:DEMO_FOTOS }, { album:'Fotos varias', fecha:dd(-160), portada:'', enlace:'', fotos:DEMO_FOTOS.slice(0,4) } ] };
+}
+
+// ── Demo del concurso F1 ──
+function demoF1() {
+  const iso = h => new Date(Date.now() + h * 3600e3).toISOString(), day = h => iso(h).slice(0, 10);
+  const c = (num, name, flag, h, sprint) => ({ id: 'r' + String(num).padStart(2, '0'), num, sprint: !!sprint, name, flag, date: new Date(Date.now() + (h + 24) * 3600e3).toLocaleDateString('es-CL', { day: '2-digit', month: 'short' }),
+    open: day(h - 120), fri: iso(h - 20), p3: iso(h - 4), quali: iso(h), raceDate: day(h + 24) });
+  const parts = ['Carla Muñoz', 'Andrés Pérez', 'Bernardo Silva', 'Daniela Rojas', 'Eduardo Tapia', 'Felipe Vargas', 'Gonzalo Herrera', 'Ignacio Lagos'];
+  return { temporada: 2027, participa: false, nombre: '', participantes: parts,
+    carreras: [c(1, 'GP Baréin', '🇧🇭', -14 * 24, true), c(2, 'GP Arabia Saudita', '🇸🇦', -7 * 24), c(3, 'GP Australia', '🇦🇺', 40, true), c(4, 'GP Japón', '🇯🇵', 40 + 7 * 24)],
+    pilotos: ["Max Verstappen","Isack Hadjar","Lewis Hamilton","Charles Leclerc","George Russell","Kimi Antonelli","Lando Norris","Oscar Piastri","Fernando Alonso","Carlos Sainz"],
+    equipos: ["Red Bull Racing","Ferrari","Mercedes","McLaren","Aston Martin","Williams"],
+    vivos: { 3: ['Carla Muñoz', 'Felipe Vargas', 'Daniela Rojas'] }, mias: {} };
+}
+function demoF1Pub() {
+  const F = DATA.f1, R = F.carreras;
+  const res = { d: ['Charles Leclerc', 'Lewis Hamilton', 'Lando Norris', 'Max Verstappen', 'Oscar Piastri'], t: ['Ferrari', 'McLaren', 'Red Bull Racing', 'Mercedes', 'Aston Martin'] };
+  const pts = { 'Carla Muñoz': [9, 6], 'Andrés Pérez': [7, 8], 'Bernardo Silva': [5, 7], 'Daniela Rojas': [6, 4], 'Eduardo Tapia': [3, 6], 'Felipe Vargas': [8, 0], 'Gonzalo Herrera': [4, 3], 'Ignacio Lagos': [2, 5] };
+  const ranking = Object.keys(pts).map(n => ({ n, per: { r01: pts[n][0], r02: pts[n][1] }, total: pts[n][0] + pts[n][1] })).sort((a, b) => b.total - a.total);
+  ranking.forEach(r => r.pos = ranking.findIndex(x => x.total === r.total) + 1);
+  const bets = Object.keys(pts).map((n, i) => ({ n, d: i % 2 ? res.d.slice().reverse() : res.d, t: res.t, pts: pts[n][1], pen: i === 5 ? 1 : 0 }));
+  return { season: 2027, updated: new Date().toISOString(), dropActive: false, ranking,
+    races: R.map((r, i) => Object.assign({}, r, { closed: i < 2, result: i < 2 ? res : null, bets: i < 2 ? bets : [] })) };
 }
 
 // ── Inicio ──
